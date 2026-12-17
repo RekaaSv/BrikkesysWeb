@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block innhold %}
+{% if not lop %}<p>Ingen løp i databasen.</p>{% else %}
+<div class="verktoylinje"><div class="row g-2 align-items-center">
+ <div class="col-md-5">
+  <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Søk på navn eller brikkenr (også deler av nummeret)" autofocus autocomplete="off"
+   title="Sortering: klikk på kolonneoverskrift. Ctrl+klikk legger til flere kolonner."
+   hx-get="{{ url_for('deltakere') }}" hx-trigger="input changed delay:250ms, search" hx-target="#rader" hx-include="#sort" hx-push-url="false">
+  <input type="hidden" id="sort" name="sort" value="{{ sort }}">
+ </div>
+ <div class="col-md-7 d-flex align-items-center justify-content-end gap-3 flex-wrap" id="verktoy-hoyre">
+  {% if tellere %}<span class="text-nowrap" title="Løpere: alle unntatt DNS, arrangør og avmeldt. Ute: løpere som ikke er i mål.">
+   Løpere <strong>{{ tellere.loper }}</strong> &middot; Startet <strong>{{ tellere.startet }}</strong> &middot; I mål <strong>{{ tellere.i_mal }}</strong> &middot; Ute <strong>{{ tellere.ute }}</strong></span>{% endif %}
+  <a class="btn btn-primary btn-sm" href="{{ url_for('ny_paamelding') }}">Ny påmelding</a>
+</div>
+</div></div>
+<table class="table table-sm table-hover table-striped bg-white">
+<thead><tr><th></th>
+{% for k, t in [('navn','Navn'),('klubb','Klubb'),('brikke','Brikkenr'),('klasse','Klasse'),('start','Starttid')] %}
+<th><a class="sortlenke text-decoration-none text-body" data-k="{{ k }}" href="#">{{ t }}{% if k in sortering %} {{ '▲' if sortering[k]=='opp' else '▼' }}{% if sorteringsliste|length > 1 %}<sup>{{ loop_index(sorteringsliste, k) }}</sup>{% endif %}{% endif %}</a></th>
+{% endfor %}<th>Priser</th><th><a class="sortlenke text-decoration-none text-body" data-k="status" href="#">Status{% if 'status' in sortering %} {{ '▲' if sortering['status']=='opp' else '▼' }}{% endif %}</a></th></tr></thead>
+<tbody id="rader">{% include "_rader.html" %}</tbody>
+</table>
+<script>
+(function () {   // husk rulleposisjon når vi går til redigering og tilbake
+  var nokkel = 'liste_scroll';
+  document.querySelectorAll('#rader a.btn').forEach(function (a) {
+    a.addEventListener('click', function () { try { sessionStorage.setItem(nokkel, String(window.scrollY)); } catch (e) {} });
+  });
+  document.addEventListener('DOMContentLoaded', function () {
+    var y = null; try { y = sessionStorage.getItem(nokkel); sessionStorage.removeItem(nokkel); } catch (e) {}
+    if (y !== null) window.scrollTo(0, parseInt(y, 10));
+    var rad = document.querySelector('#rader tr.table-success');
+    if (rad) rad.scrollIntoView({block: 'nearest'});      // sørg for at endret rad er synlig
+  });
+})();
+document.querySelectorAll('.sortlenke').forEach(function (a) {
+  a.addEventListener('click', function (e) {
+    e.preventDefault();
+    var k = a.dataset.k;
+    var toks = document.getElementById('sort').value.split(',').filter(Boolean);
+    var i = toks.findIndex(function (t) { return t.replace(/^-/, '') === k; });
+    var multi = e.ctrlKey || e.metaKey;
+    if (i >= 0) { toks[i] = toks[i][0] === '-' ? k : '-' + k; if (!multi) toks = [toks[i]]; }
+    else if (multi) toks.push(k);
+    else toks = [k];
+    var q = document.querySelector('[name=q]').value;
+    location.href = '{{ url_for("deltakere") }}?q=' + encodeURIComponent(q) + '&sort=' + encodeURIComponent(toks.join(','));
+  });
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block innhold %}
+<h4>Velg løp</h4>
+<form method="post" class="list-group" style="max-width:600px">
+<input type="hidden" name="csrf" value="{{ session.csrf }}">
+{% for r in race %}
+<button name="raceid" value="{{ r.id }}" class="list-group-item list-group-item-action">{{ r.name }} <span class="text-muted">{{ r.racedate }}</span></button>
+{% endfor %}
+</form>
+{% endblock %}

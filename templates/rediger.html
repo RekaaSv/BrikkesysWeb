@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block innhold %}
+{% set val = v if v else {} %}
+<div style="max-width:960px">
+<h4>{% if ny %}Ny påmelding{% else %}Rediger deltaker <small class="text-muted">({{ STATUS.get(rad.status, rad.status) }})</small>{% endif %}</h4>
+{% for f in feil %}<div class="alert alert-danger py-2">{{ f }}</div>{% endfor %}
+{% if konflikt or dublett %}<div class="alert alert-warning">
+{% if konflikt %}Brikkenr er allerede brukt av:<ul class="mb-1">{% for k in konflikt %}<li>{{ k.name }} ({{ STATUS.get(k.status) }})</li>{% endfor %}</ul>Brikken kan gjenbrukes når den første har fullført.{% endif %}
+{% if dublett %}Det finnes allerede påmeldt med samme navn i dette løpet:<ul class="mb-1">{% for k in dublett %}<li>{{ k.name }}{% if k.club %}, {{ k.club }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+Lagre likevel?
+<div class="form-check mt-1"><input class="form-check-input" type="checkbox" form="skjema" name="bruk_likevel" value="1" id="bl" required><label for="bl" class="form-check-label">Ja, lagre likevel</label></div></div>{% endif %}
+{% if not apne %}<div class="alert alert-secondary py-2">Med status «{{ STATUS.get(rad.status) }}» kan bare navn, klubb og priselementer endres. De andre feltene er låst.</div>{% endif %}
+<form id="skjema" method="post" class="card card-body shadow-sm skjema">
+<input type="hidden" name="csrf" value="{{ session.csrf }}">
+{% if ny %}<input type="hidden" name="nonce" value="{{ nonce }}">{% else %}<input type="hidden" name="gamle" value="{{ token }}">{% endif %}
+{% set dis = '' if apne else 'disabled' %}
+<div class="row g-3 mb-3">
+ <div class="col-md-4"><label class="form-label">Navn</label>
+  <input class="form-control autofullfor" data-felt="name" autocomplete="off" name="name" maxlength="80" value="{{ val.get('name', rad.name) }}" {{ 'readonly' if navn_last }}>
+  {% if navn_last %}<div class="form-text">Importert fra Eventor: navn kan ikke endres.</div>{% endif %}</div>
+ <div class="col-md-4"><label class="form-label">Klubb</label>
+  <input class="form-control autofullfor" data-felt="club" autocomplete="off" name="club" maxlength="80" value="{{ val.get('club', rad.club or '') }}"></div>
+ <div class="col-md-4"><label class="form-label">Brikkenr
+   {% if ny %}<span class="btn-group btn-group-sm ms-1 align-baseline" role="group">
+    <button type="button" class="btn btn-outline-secondary py-0" id="brikke_nyere" title="Nyere brikke">&#9664;</button>
+    <button type="button" class="btn btn-outline-secondary py-0" id="brikke_eldre" title="Forrige brikke personen har brukt (eldre)">&#9654;</button></span>{% endif %}</label>
+  <input class="form-control" name="ecardno" inputmode="numeric" value="{{ val.get('ecardno', rad.ecardno or '') }}" {{ dis }}>
+  {% if ny %}<div class="form-text" id="brikke_hint">&nbsp;</div>{% endif %}</div>
+</div>
+<div class="row g-3 mb-3">
+ <div class="col-md-4"><label class="form-label">Klasse</label>
+  <select class="form-select" name="classid" id="klassevalg" {{ 'disabled' if (klasse_last or not apne) }}>
+   <option value="">{{ '(velg klasse)' if ny else '(ingen)' }}</option>
+   {% for k in klasser %}<option value="{{ k.id }}" data-niva="{{ k.invoicelevel or 0 }}" {{ 'selected' if (val.get('classid', rad.classid|string) == k.id|string) }}>{{ k.name }}</option>{% endfor %}
+  </select>
+  {% if klasse_last %}<div class="form-text">Klasse kan ikke endres (stafett/gaffel, løype er satt).</div>{% endif %}</div>
+ <div class="col-md-4"><label class="form-label">Starttid (tt:mm:ss)</label>
+  <input class="form-control" name="starttid" value="{{ val.get('starttid', starttid) }}" {{ dis }}></div>
+ <div class="col-md-4"><label class="form-label">Priselementer</label>
+  {% if nivaer %}
+  <button type="button" class="form-control text-start bg-white" id="pris_vis">{% set v_ = nivaer|selectattr('valgt')|map(attribute='name')|list %}<span id="pris_tekst">{{ v_|join(', ') if v_ else '(ingen)' }}</span></button>
+  <input type="hidden" name="pris_aktiv" id="pris_aktiv" value="0">
+  <dialog id="pris_dialog" class="border rounded p-3" style="min-width:380px">
+   <h6>Priselementer</h6>
+   <table class="table table-sm mb-2"><tbody>
+   {% for n in nivaer %}<tr><td style="width:2rem"><input class="form-check-input prisboks" type="checkbox" name="pris" value="{{ n.bitmask }}" data-navn="{{ n.name }}" {{ 'checked' if n.valgt }} id="p{{ n.bitmask }}"></td>
+   <td><label for="p{{ n.bitmask }}"><strong>{{ n.name }}</strong> <span class="text-muted">{{ n.description or '' }}</span></label></td><td class="text-end">{{ '%.0f'|format(n.price) }} kr</td></tr>{% endfor %}
+   </tbody></table>
+   <button type="button" class="btn btn-primary btn-sm" id="pris_ok">OK</button>
+   <button type="button" class="btn btn-link btn-sm" id="pris_avbryt">Avbryt</button>
+  </dialog>
+  {% else %}<input class="form-control" value="(ingen definert for løpet)" disabled>{% endif %}</div>
+</div>
+<div class="row g-3 mb-4">
+ <div class="col-md-4"><label class="form-label">Status</label>
+  <select class="form-select" name="status" {{ 'disabled' if (dis or ny) }}>
+   {% for k, t in (apne_status if apne else STATUS.items()) %}<option value="{{ k }}" {{ 'selected' if val.get('status', rad.status) == k }}>{{ t }}</option>{% endfor %}
+  </select></div>
+</div>
+<div><button class="btn btn-primary px-4">{{ 'Registrer påmelding' if ny else 'Lagre' }}</button> <a class="btn btn-link" href="{{ url_for('deltakere') }}">Avbryt</a></div>
+</form></div>
+<script>
+(function () {
+  var dlg = document.getElementById('pris_dialog'); if (!dlg) return;
+  var bokser = dlg.querySelectorAll('.prisboks'), tekst = document.getElementById('pris_tekst');
+  var lagret = []; function huskTilstand() { lagret = Array.prototype.map.call(bokser, function (b) { return b.checked; }); }
+  function gjenopprett() { bokser.forEach(function (b, i) { b.checked = lagret[i]; }); }
+  document.getElementById('pris_vis').addEventListener('click', function () { huskTilstand(); dlg.showModal(); });
+  document.getElementById('pris_ok').addEventListener('click', function () {
+    var navn = []; bokser.forEach(function (b) { if (b.checked) navn.push(b.dataset.navn); });
+    tekst.textContent = navn.length ? navn.join(', ') : '(ingen)';
+    document.getElementById('pris_aktiv').value = '1'; dlg.close();
+  });
+  document.getElementById('pris_avbryt').addEventListener('click', function () { gjenopprett(); dlg.close(); });
+  dlg.addEventListener('cancel', gjenopprett);
+  var kv = document.getElementById('klassevalg');
+  if (kv && {{ 'true' if ny else 'false' }}) kv.addEventListener('change', function () {   // ny påmelding: priser følger klassen
+    var m = parseInt(kv.selectedOptions[0].dataset.niva || '0', 10), navn = [];
+    bokser.forEach(function (b) { b.checked = (m & parseInt(b.value, 10)) !== 0; if (b.checked) navn.push(b.dataset.navn); });
+    tekst.textContent = navn.length ? navn.join(', ') : '(ingen)';
+    document.getElementById('pris_aktiv').value = '1';
+  });
+})();
+(function () {   // blar i brikker personen har brukt før (kun ny påmelding)
+  var eldre = document.getElementById('brikke_eldre'), nyere = document.getElementById('brikke_nyere');
+  if (!eldre) return;
+  var navn = document.querySelector('[name=name]'), felt = document.querySelector('[name=ecardno]'),
+      hint = document.getElementById('brikke_hint'), liste = null, nokkel = '', idx = -1;
+  function vis() {
+    if (idx < 0) { hint.textContent = '\u00a0'; return; }
+    var b = liste.brikker[idx];
+    felt.value = b.brikke;
+    hint.textContent = (idx + 1) + ' av ' + liste.brikker.length + ': ' + [b.klubb, b.dato].filter(Boolean).join(', ');
+  }
+  function last(neste) {
+    var n = navn.value.trim();
+    if (!n) { hint.textContent = 'Skriv navn først.'; return; }
+    if (liste && nokkel === n) { neste(); return; }
+    fetch('{{ url_for("brikkehistorikk") }}?name=' + encodeURIComponent(n)).then(function (r) { return r.json(); })
+      .then(function (d) { liste = d; nokkel = n; idx = -1;
+        if (!d.brikker.length) { hint.textContent = 'Ingen tidligere brikker funnet' + (d.siffer ? ' (' + d.siffer + ' siffer).' : '.'); return; }
+        neste(); });
+  }
+  eldre.addEventListener('click', function () { last(function () {
+    if (idx + 1 >= liste.brikker.length) { hint.textContent = 'Ingen eldre brikker (' + liste.brikker.length + ' funnet).'; return; }
+    idx++; vis(); }); });
+  nyere.addEventListener('click', function () { last(function () {
+    if (idx <= 0) { hint.textContent = idx < 0 ? 'Trykk ▶ for å hente sist brukte.' : 'Dette er den nyeste.'; return; }
+    idx--; vis(); }); });
+})();
+document.querySelectorAll('.autofullfor').forEach(function (inp) {
+  if (inp.readOnly) return;
+  var teller = 0;
+  inp.addEventListener('input', function (e) {
+    if (e.inputType && e.inputType.indexOf('delete') === 0) return;   // ikke fullfør ved sletting
+    var skrevet = inp.value, mine = ++teller;
+    if (skrevet.length < 2 || inp.selectionStart !== skrevet.length) return;
+    fetch('{{ url_for("forslag") }}?felt=' + inp.dataset.felt + '&q=' + encodeURIComponent(skrevet))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (mine !== teller || inp.value !== skrevet || !d.forslag) return;
+        if (d.forslag.length <= skrevet.length) return;
+        inp.value = skrevet + d.forslag.substring(skrevet.length);   // behold det brukeren skrev
+        inp.setSelectionRange(skrevet.length, inp.value.length);      // resten markeres (blått)
+      });
+  });
+});
+</script>
+{% endblock %}

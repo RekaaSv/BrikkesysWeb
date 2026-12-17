@@ -1,0 +1,10 @@
+{% for r in rader %}
+<tr id="r{{ r.id }}"{% if r.id == sist_id %} class="table-success"{% endif %}>
+<td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('deltaker', name_id=r.id) }}">Rediger</a></td>
+<td>{{ r.name }}</td><td>{{ r.club or '' }}</td>
+<td>{{ r.ecardno or '' }}</td><td>{{ r.klasse or '' }}</td>
+<td>{{ r.starttime.strftime('%H:%M:%S') if r.starttime else '' }}</td>
+<td>{{ r.priser }}</td>
+<td>{{ STATUS.get(r.status, r.status) }}</td>
+</tr>
+{% else %}<tr><td colspan="8" class="text-muted">Ingen treff.</td></tr>{% endfor %}

@@ -1,0 +1,8 @@
+*.cfg
+.venv/
+.secret
+*.log
+__pycache__/
+.pytest_cache/
+.idea/
+!*.cfg.example
