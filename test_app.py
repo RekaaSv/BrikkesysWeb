@@ -3,7 +3,7 @@ import re, pytest, db
 import app as appmod
 
 @pytest.fixture
-def k():
+def k(testbase):
     appmod.app.config["TESTING"] = True
     c = appmod.app.test_client()
     c.get("/lop")
