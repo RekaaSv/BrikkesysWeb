@@ -1,4 +1,4 @@
-﻿# Installerer eller oppdaterer Brikkesys web (Windows). Kjøres via install.bat (dobbeltklikk).
+﻿# Installerer eller oppdaterer Brikkesys løpskontor (Windows). Kjøres via install.bat (dobbeltklikk).
 # Kjør samme igjen senere for å hente ny versjon fra GitHub.
 param([switch]$EtterOppdatering)
 $ErrorActionPreference = "Continue"
@@ -63,4 +63,4 @@ Write-Host "Åpne deretter i nettleseren:  http://${ip}:5000"
 Write-Host ""
 Write-Host "Windows-brannmuren spør første gang serveren startes. Svar Ja for privat nettverk,"
 Write-Host "eller åpne porten manuelt (kjør som administrator):"
-Write-Host '  netsh advfirewall firewall add rule name="Brikkesys web" dir=in action=allow protocol=TCP localport=5000 profile=private'
+Write-Host '  netsh advfirewall firewall add rule name="Brikkesys løpskontor" dir=in action=allow protocol=TCP localport=5000 profile=private'

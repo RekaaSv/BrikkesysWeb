@@ -1,4 +1,4 @@
-"""Henter siste versjon av Brikkesys web fra GitHub og legger filene over denne mappa. Bruker bare standardbiblioteket.
+"""Henter siste versjon av Brikkesys løpskontor fra GitHub og legger filene over denne mappa. Bruker bare standardbiblioteket.
 
 Henter siste *utgivelse* (Releases). Finnes ingen utgivelse ennå, brukes siste kode på main.
 Beholder alltid: .venv, *.cfg, .secret, .env, *.log (og alt som begynner med .git).

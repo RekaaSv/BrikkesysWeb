@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installerer eller oppdaterer Brikkesys web (Linux). Kjør fra mappa du har pakket ut:  bash install.sh
+# Installerer eller oppdaterer Brikkesys løpskontor (Linux). Kjør fra mappa du har pakket ut:  bash install.sh
 # Kjør samme kommando igjen senere for å hente ny versjon fra GitHub.
 set -e
 cd "$(dirname "$0")"

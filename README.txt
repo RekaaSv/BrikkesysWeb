@@ -1,4 +1,4 @@
-Brikkesys web (fase 2) - redigering av påmeldinger
+Brikkesys løpskontor - redigering av påmeldinger, resultater og stemplinger i nettleser
 Installasjon (serveren) - krever bare Python 3.9 eller nyere, ikke git
   1. Last ned siste versjon: github.com/RekaaSv/BrikkesysWeb -> Releases -> "Source code (zip)". Pakk ut.
   2. Linux (Mint/Ubuntu):   sudo apt install python3 python3-venv      (kun første gang)

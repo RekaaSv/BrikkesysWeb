@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block tittel %}Brikkesys web{% endblock %}</title>
+<title>{% block tittel %}Brikkesys løpskontor{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='bootstrap.min.css') }}">
 <script src="{{ url_for('static', filename='htmx.min.js') }}"></script>
 <style>
@@ -19,7 +19,7 @@ thead th{position:sticky;top:calc(var(--nav-h) + var(--verktoy-h));background:#f
   <a class="btn btn-outline-light btn-sm" href="{{ url_for('lop') }}">
     {% if valgt_lop %}{{ valgt_lop.name }} ({{ valgt_lop.racedate }}){% else %}Velg løp{% endif %}</a>
   {% for m in get_flashed_messages() %}<span class="badge text-bg-success fs-6 mx-auto">{{ m }}</span>{% endfor %}
-  <a class="navbar-brand ms-auto me-0" href="{{ url_for('deltakere') }}">Brikkesys web</a>
+  <a class="navbar-brand ms-auto me-0" href="{{ url_for('deltakere') }}">Brikkesys løpskontor</a>
 </div></nav>
 <main class="container-fluid">
 {% block innhold %}{% endblock %}

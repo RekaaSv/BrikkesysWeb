@@ -1,5 +1,5 @@
 #!/bin/bash
-# Starter Brikkesys web på port 5000 (Linux). Bruker .venv hvis den finnes.
+# Starter Brikkesys løpskontor på port 5000 (Linux). Bruker .venv hvis den finnes.
 # Sett BRIKKESYS_CFG hvis cfg ikke ligger i denne mappa.
 cd "$(dirname "$0")"
 umask 077

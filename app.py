@@ -1,4 +1,4 @@
-"""Brikkesys web: redigering av påmeldinger (names) fra nettleser. Kun lokalt nett."""
+"""Brikkesys løpskontor: redigering av påmeldinger (names) fra nettleser. Kun lokalt nett."""
 import json
 import os
 import secrets
