@@ -2,10 +2,12 @@ Brikkesys løpskontor - redigering av påmeldinger, resultater og stemplinger i 
 Installasjon (serveren) - krever bare Python 3.9 eller nyere, ikke git
   1. Last ned siste versjon: github.com/RekaaSv/BrikkesysWeb -> Releases -> "Source code (zip)". Pakk ut.
   2. Linux (Mint/Ubuntu):   sudo apt install python3 python3-venv      (kun første gang)
-                            bash install.sh      (spør om database, lager .venv, tester kontakten)
+                            bash install.sh      (lager .venv og brikkesysweb.cfg med standardverdier)
+                            Åpne brikkesysweb.cfg og fyll inn server/bruker/passord/database.
                             ./start_web.sh       (port 5000)
      Windows:               Installer Python 3 fra python.org (huk av "Add python.exe to PATH").
-                            Dobbeltklikk install.bat, deretter start_web.bat   (waitress i stedet for gunicorn)
+                            Dobbeltklikk install.bat. Åpne brikkesysweb.cfg og fyll inn server/bruker/passord/database.
+                            Dobbeltklikk så start_web.bat   (waitress i stedet for gunicorn)
                             Brannmur: svar Ja for privat nettverk første gang, eller se kommandoen install.bat viser.
   3. Åpne http://<server-ip>:5000 fra de andre PC-ene. Ingen innlogging; kun lokalt nett.
   Oppdatere senere: kjør install.sh / install.bat på nytt. Da lastes siste utgivelse ned fra GitHub og legges over

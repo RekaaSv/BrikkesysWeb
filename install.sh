@@ -26,24 +26,22 @@ echo "Installerer pakker ..."
 .venv/bin/python -m pip install -q -r requirements.txt
 chmod +x start_web.sh
 
-# 4. Konfigurasjon (spør bare første gang)
+# 4. Konfigurasjon: lages bare første gang, fra brikkesysweb.cfg.example (standardverdier, tomt passord)
+NY_CFG=""
 if [ ! -f brikkesysweb.cfg ] && [ -z "$BRIKKESYS_CFG" ]; then
-  echo
-  echo "Oppsett av databasen (Enter = foreslått verdi):"
-  read -r -p "  Server (host) [localhost]: " H;      H=${H:-localhost}
-  read -r -p "  Port [3306]: " P;                    P=${P:-3306}
-  read -r -p "  Bruker [root]: " U;                  U=${U:-root}
-  read -r -s -p "  Passord: " PW; echo
-  read -r -p "  Database [resultatdatabase]: " DB;   DB=${DB:-resultatdatabase}
-  umask 077
-  printf '[mysql]\nhost = %s\nport = %s\nuser = %s\npassword = %s\ndatabase = %s\n' "$H" "$P" "$U" "$PW" "$DB" > brikkesysweb.cfg
-  echo "Skrev brikkesysweb.cfg (kun lesbar for deg)."
+  cp brikkesysweb.cfg.example brikkesysweb.cfg
+  chmod 600 brikkesysweb.cfg
+  NY_CFG=1
 fi
 
-# 5. Test databasen
+# 5. Test databasen (hopper over når cfg-filen nettopp er laget og ikke kan være fylt ut ennå)
 echo
-if .venv/bin/python sjekk_db.py; then :; else
-  echo "Rett opp i brikkesysweb.cfg (eller start MySQL) og kjør  bash install.sh  på nytt."
+if [ -n "$NY_CFG" ]; then
+  echo "Laget brikkesysweb.cfg med standardverdier."
+  echo ">>> Åpne brikkesysweb.cfg og fyll inn server, bruker, passord og database før du starter."
+  echo "    Test kontakten med databasen etterpå:  .venv/bin/python sjekk_db.py"
+else
+  .venv/bin/python sjekk_db.py || echo "Rett opp i brikkesysweb.cfg (eller start MySQL) og kjør  bash install.sh  på nytt."
 fi
 
 IP=$(hostname -I 2>/dev/null | awk '{print $1}')

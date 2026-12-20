@@ -35,29 +35,27 @@ Write-Host "Installerer pakker ..."
 & $venvpy -m pip install -q -r requirements.txt
 if ($LASTEXITCODE -ne 0) { Feil "Pakkeinstallasjonen feilet (sjekk nettforbindelsen)." }
 
-# 4. Konfigurasjon (spør bare første gang)
+# 4. Konfigurasjon: lages bare første gang, fra brikkesysweb.cfg.example (standardverdier, tomt passord)
+$nyCfg = $false
 if (-not (Test-Path "brikkesysweb.cfg") -and -not $env:BRIKKESYS_CFG) {
-    Write-Host ""
-    Write-Host "Oppsett av databasen (Enter = foreslått verdi):"
-    $h = Read-Host "  Server (host) [localhost]"; if (-not $h) { $h = "localhost" }
-    $p = Read-Host "  Port [3306]"; if (-not $p) { $p = "3306" }
-    $u = Read-Host "  Bruker [root]"; if (-not $u) { $u = "root" }
-    $sec = Read-Host "  Passord" -AsSecureString
-    $pw = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
-    $d = Read-Host "  Database [resultatdatabase]"; if (-not $d) { $d = "resultatdatabase" }
-    $tekst = "[mysql]`r`nhost = $h`r`nport = $p`r`nuser = $u`r`npassword = $pw`r`ndatabase = $d`r`n"
-    [IO.File]::WriteAllText((Join-Path $PSScriptRoot "brikkesysweb.cfg"), $tekst, (New-Object Text.UTF8Encoding($false)))
-    Write-Host "Skrev brikkesysweb.cfg."
+    Copy-Item "brikkesysweb.cfg.example" "brikkesysweb.cfg"
+    $nyCfg = $true
 }
 
-# 5. Test databasen
+# 5. Test databasen (hopper over når cfg-filen nettopp er laget og ikke kan være fylt ut ennå)
 Write-Host ""
-& $venvpy sjekk_db.py
-if ($LASTEXITCODE -ne 0) { Write-Host "Rett opp i brikkesysweb.cfg (eller start MySQL) og kjør install.bat på nytt." -ForegroundColor Yellow }
+if ($nyCfg) {
+    Write-Host "Laget brikkesysweb.cfg med standardverdier."
+    Write-Host ">>> Åpne brikkesysweb.cfg (Notisblokk) og fyll inn server, bruker, passord og database før du starter." -ForegroundColor Yellow
+    Write-Host "    Test kontakten med databasen etterpå:  .venv\Scripts\python.exe sjekk_db.py"
+} else {
+    & $venvpy sjekk_db.py
+    if ($LASTEXITCODE -ne 0) { Write-Host "Rett opp i brikkesysweb.cfg (eller start MySQL) og kjør install.bat på nytt." -ForegroundColor Yellow }
+}
 
 $ip = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike "127.*" -and $_.IPAddress -notlike "169.254.*" } | Select-Object -First 1).IPAddress
 Write-Host ""
-Write-Host "Ferdig. Start serveren ved å dobbeltklikke start_web.bat"
+Write-Host "Ferdig. Start serveren ved å dobbeltklikke start_web.bat (etter at brikkesysweb.cfg er fylt ut)"
 if (-not $ip) { $ip = "<server-ip>" }
 Write-Host "Åpne deretter i nettleseren:  http://${ip}:5000"
 Write-Host ""
