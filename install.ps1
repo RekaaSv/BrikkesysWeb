@@ -1,21 +1,27 @@
 ﻿# Installerer eller oppdaterer Brikkesys web (Windows). Kjøres via install.bat (dobbeltklikk).
-# Kjør samme igjen senere for å hente ny versjon.
+# Kjør samme igjen senere for å hente ny versjon fra GitHub.
+param([switch]$EtterOppdatering)
 $ErrorActionPreference = "Continue"
 Set-Location $PSScriptRoot
 function Feil($m) { Write-Host "FEIL: $m" -ForegroundColor Red; exit 1 }
 
-# 1. Hent siste versjon fra GitHub
-if ((Test-Path ".git") -and (Get-Command git -ErrorAction SilentlyContinue)) {
-    Write-Host "Henter siste versjon fra GitHub ..."
-    git pull --ff-only
-    if ($LASTEXITCODE -ne 0) { Write-Host "OBS: Kunne ikke oppdatere fra GitHub (lokale endringer eller ingen nett). Fortsetter med det som ligger her." -ForegroundColor Yellow }
-}
-
-# 2. Python
+# 1. Python 3.9 eller nyere
 $py = $null; $pyArgs = @()
-if (Get-Command py -ErrorAction SilentlyContinue) { $py = "py"; $pyArgs = @("-3") }
-elseif (Get-Command python -ErrorAction SilentlyContinue) { $py = "python" }
-if (-not $py) { Feil "Python mangler. Installer fra https://www.python.org/downloads/ og huk av 'Add python.exe to PATH'." }
+$kandidater = @(@{k="py"; a=@("-3")}, @{k="python"; a=@()})
+foreach ($c in $kandidater) {
+    if (Get-Command $c.k -ErrorAction SilentlyContinue) {
+        & $c.k @($c.a) -c "import sys; sys.exit(1 if sys.version_info < (3, 9) else 0)" 2>$null
+        if ($LASTEXITCODE -eq 0) { $py = $c.k; $pyArgs = $c.a; break }
+    }
+}
+if (-not $py) { Feil "Fant ikke Python 3.9 eller nyere. Installer fra https://www.python.org/downloads/ og huk av 'Add python.exe to PATH'." }
+
+# 2. Hent siste versjon fra GitHub (laster ned zip; krever ikke git). Start skriptet på nytt, det kan ha blitt oppdatert.
+if (-not $EtterOppdatering) {
+    & $py @pyArgs oppdater.py
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -EtterOppdatering
+    exit $LASTEXITCODE
+}
 
 # 3. Virtuelt miljø og pakker
 if (-not (Test-Path ".venv\Scripts\python.exe")) {

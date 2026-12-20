@@ -1,26 +1,26 @@
 #!/bin/bash
-# Installerer eller oppdaterer Brikkesys web (Linux). Kjør fra mappa du har klonet fra GitHub:
-#   git clone https://github.com/RekaaSv/BrikkesysWeb.git && cd BrikkesysWeb && bash install.sh
-# Kjør samme kommando igjen senere for å hente ny versjon.
+# Installerer eller oppdaterer Brikkesys web (Linux). Kjør fra mappa du har pakket ut:  bash install.sh
+# Kjør samme kommando igjen senere for å hente ny versjon fra GitHub.
 set -e
 cd "$(dirname "$0")"
 feil() { echo "FEIL: $*" >&2; exit 1; }
 
-# 1. Hent siste versjon fra GitHub, og start skriptet på nytt (det kan ha blitt oppdatert).
-if [ -z "$BW_ETTER_PULL" ]; then
-  if [ -d .git ] && command -v git >/dev/null; then
-    echo "Henter siste versjon fra GitHub ..."
-    git pull --ff-only || echo "OBS: Kunne ikke oppdatere fra GitHub (lokale endringer eller ingen nett). Fortsetter med det som ligger her."
-  fi
-  BW_ETTER_PULL=1 exec bash "$0" "$@"
+# 1. Python 3.9 eller nyere
+PY=""
+for k in python3 python; do
+  if command -v "$k" >/dev/null && "$k" -c "import sys; sys.exit(sys.version_info < (3, 9))" 2>/dev/null; then PY=$k; break; fi
+done
+[ -n "$PY" ] || feil "Fant ikke Python 3.9 eller nyere.  Installer:  sudo apt install python3 python3-venv"
+"$PY" -c "import venv, ensurepip" 2>/dev/null || feil "python3-venv mangler.  Installer:  sudo apt install python3-venv"
+
+# 2. Hent siste versjon fra GitHub (laster ned zip; krever ikke git). Start skriptet på nytt, det kan ha blitt oppdatert.
+if [ -z "$BW_ETTER_OPPDATERING" ]; then
+  "$PY" oppdater.py
+  BW_ETTER_OPPDATERING=1 exec bash "$0" "$@"
 fi
 
-# 2. Krav
-command -v python3 >/dev/null || feil "python3 mangler.  Installer:  sudo apt install python3 python3-venv"
-python3 -c "import venv, ensurepip" 2>/dev/null || feil "python3-venv mangler.  Installer:  sudo apt install python3-venv"
-
 # 3. Virtuelt miljø og pakker
-[ -d .venv ] || { echo "Lager .venv ..."; python3 -m venv .venv; }
+[ -d .venv ] || { echo "Lager .venv ..."; "$PY" -m venv .venv; }
 echo "Installerer pakker ..."
 .venv/bin/python -m pip install -q --upgrade pip
 .venv/bin/python -m pip install -q -r requirements.txt
