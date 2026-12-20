@@ -1,6 +1,7 @@
 {% for r in rader %}
 <tr id="r{{ r.id }}"{% if r.id == sist_id %} class="table-success"{% endif %}>
-<td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('deltaker', name_id=r.id) }}">Rediger</a></td>
+<td>{% if modus == 'stemplinger' %}<a class="btn btn-sm btn-outline-dark" href="{{ url_for('stemplinger', name_id=r.id) }}">Stemplinger</a>
+{% else %}<a class="btn btn-sm btn-outline-primary" href="{{ url_for('deltaker', name_id=r.id) }}">Rediger</a>{% endif %}</td>
 <td>{{ r.name }}</td><td>{{ r.club or '' }}</td>
 <td>{{ r.ecardno or '' }}</td><td>{{ r.klasse or '' }}</td>
 <td>{{ r.starttime.strftime('%H:%M:%S') if r.starttime else '' }}</td>

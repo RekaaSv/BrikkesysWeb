@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block innhold %}
+<form method="get" action="{{ url_for('resultater_vis') }}" target="_blank" id="resform">
+<div class="verktoylinje">
+<div class="d-flex flex-wrap align-items-center gap-2">
+ <h4 class="mb-0 me-3">Resultater</h4>
+ <button type="button" class="btn btn-outline-secondary btn-sm" id="velg_alle">Velg alle</button>
+ <button type="button" class="btn btn-outline-secondary btn-sm" id="velg_ingen">Velg ingen</button>
+ <button type="button" class="btn btn-outline-success btn-sm" id="velg_ferdige">Velg ferdige</button>
+ <label class="ms-3">Bare topp <input type="number" min="1" name="topp" class="form-control form-control-sm d-inline-block" style="width:5rem" placeholder="alle"></label>
+ <button class="btn btn-primary btn-sm ms-3" id="vis_knapp" title="Åpner resultatene i ny fane, der du kan skrive dem ut">Vis</button>
+ <a class="btn btn-link btn-sm ms-auto" href="{{ url_for('deltakere') }}">Til deltakerlisten</a>
+</div></div>
+<table class="table table-sm bg-white" style="max-width:820px">
+<thead><tr><th style="width:2rem"></th><th>Klasse</th><th class="text-end">Forventet</th><th class="text-end">I mål</th><th class="text-end">Underveis</th><th class="text-end">Mangler</th><th></th></tr></thead>
+<tbody>
+{% for k in oversikt %}<tr>
+ <td><input class="form-check-input klassevalg" type="checkbox" name="klasse" value="{{ k.id }}" data-ferdig="{{ 1 if k.ferdig else 0 }}"></td>
+ <td>{{ k.name }}</td><td class="text-end">{{ k.loper }}</td><td class="text-end">{{ k.i_mal }}</td><td class="text-end">{{ k.underveis }}</td><td class="text-end">{{ k.ute }}</td>
+ <td>{% if k.lagrader %}<span class="badge text-bg-secondary">Stafett</span>{% elif k.ferdig %}<span class="badge text-bg-success">Alle i mål</span>{% endif %}</td></tr>
+{% endfor %}
+<tr class="fw-bold"><td></td><td>Sum</td><td class="text-end">{{ sum.loper }}</td><td class="text-end">{{ sum.i_mal }}</td><td class="text-end">{{ sum.underveis }}</td><td class="text-end">{{ sum.ute }}</td><td></td></tr>
+</tbody></table>
+</form>
+<script>
+(function () {
+  var bokser = document.querySelectorAll('.klassevalg'), knapp = document.getElementById('vis_knapp');
+  function oppdater() { var n = 0; bokser.forEach(function (b) { if (b.checked) n++; }); knapp.disabled = n === 0; }
+  function sett(f) { bokser.forEach(function (b) { b.checked = f(b); }); oppdater(); }
+  document.getElementById('velg_alle').addEventListener('click', function () { sett(function () { return true; }); });
+  document.getElementById('velg_ingen').addEventListener('click', function () { sett(function () { return false; }); });
+  document.getElementById('velg_ferdige').addEventListener('click', function () { sett(function (b) { return b.dataset.ferdig === '1'; }); });
+  bokser.forEach(function (b) { b.addEventListener('change', oppdater); });
+  oppdater();
+})();
+</script>
+{% endblock %}

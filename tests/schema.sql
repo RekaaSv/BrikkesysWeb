@@ -6,6 +6,7 @@ DROP TABLE IF EXISTS classes;
 DROP TABLE IF EXISTS races;
 DROP TABLE IF EXISTS eventor_personid;
 DROP TABLE IF EXISTS invoicelevels;
+DROP TABLE IF EXISTS classcource;
 CREATE TABLE `races` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `name` varchar(80) NOT NULL DEFAULT '',
@@ -83,5 +84,13 @@ CREATE TABLE `invoicelevels` (
   `name` varchar(20) DEFAULT NULL,
   `description` varchar(80) DEFAULT NULL,
   `price` decimal(10,2) NOT NULL DEFAULT '0.00',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+CREATE TABLE `classcource` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `raceid` int NOT NULL,
+  `classid` int NOT NULL,
+  `courceid` int DEFAULT NULL,
+  `auto_cource_recognition` tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;

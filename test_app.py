@@ -226,7 +226,9 @@ def test_tellere(k):
     per = {x["status"]: x["n"] for x in alle}
     loper = sum(n for s, n in per.items() if s not in "NXV")
     mal = sum(n for s, n in per.items() if s in "ADERQP")
-    assert f"Løpere <strong>{loper}</strong>" in h and f"Ute <strong>{loper - mal}</strong>" in h
+    assert f"Forventet <strong>{loper}</strong>" in h and f"Mangler <strong>{loper - mal}</strong>" in h
+    assert f"Underveis <strong>{per.get('H', 0)}</strong>" in h
+    assert h.index("I mål <strong>") < h.index("Underveis <strong>") < h.index("Mangler <strong>")
 
 def test_ny_paamelding_priser_og_timecalculation(k):
     velg(k, 214)
@@ -315,3 +317,147 @@ def test_brikkehistorikk(k):
     finally:
         with appmod.app.app_context():
             c = db.conn(); c.cursor().execute("DELETE FROM names WHERE name='Hist Person'"); c.commit()
+
+
+def test_resultater_oversikt(k):
+    velg(k, 214)
+    h = k.get("/resultater").get_data(as_text=True)
+    assert "Alle i mål" in h                                   # klasse N er ferdig
+    assert h.index("Forventet") < h.index("I mål") < h.index("Underveis") < h.index("Mangler")
+    for tekst in ("Velg alle", "Velg ingen", "Velg ferdige", ">Vis<"):
+        assert tekst in h
+    assert 'target="_blank"' in h and 'action="/resultater/vis"' in h
+    assert "Hugo A. Christensen" not in h                      # selve resultatene ligger på /resultater/vis
+    assert "Ny side per klasse" not in h and "verktoylinje" in h
+    assert 'data-ferdig="1"' in h and 'data-ferdig="0"' in h
+
+def test_resultater_vis_rangering(k):
+    velg(k, 214)
+    h = k.get("/resultater/vis?klasse=4").get_data(as_text=True)
+    assert "Ida Ås" in h and "Per Berg" in h and "Hugo A. Christensen" not in h
+    rader = re.findall(r"<td>(\d*)</td><td>(Ida Ås|Ola Moe|Per Berg)</td>", h)
+    assert dict((n, p) for p, n in rader) == {"Ida Ås": "1", "Ola Moe": "1", "Per Berg": "3"}
+    assert "35:10" in h and "+5:10" in h
+    assert "Sander Endresen" not in h                          # V vises ikke
+    assert "window.print()" in h and "verktoylinje" in h and "Ny side per klasse" in h
+    assert "<th>Start</th>" not in h and "<th>Status</th>" not in h       # ingen start- og statuskolonne
+    assert "Per Berg" in h and 'class="text-end ikke-ok">DSQ</td>' in h    # Eva Lund (D): kode i tidskolonnen
+    assert "portrait" in h
+
+def test_resultater_vis_valg_topp_og_stafett(k):
+    velg(k, 214)
+    h = k.get("/resultater/vis?klasse=1&klasse=4").get_data(as_text=True)
+    assert "Hugo A. Christensen" in h and "Ida Ås" in h and "Martin Aske" not in h
+    assert "Ingen klasser valgt" in k.get("/resultater/vis").get_data(as_text=True)
+    h = k.get("/resultater/vis?klasse=4&topp=1").get_data(as_text=True)
+    assert "Ida Ås" in h and "Ola Moe" in h and "Per Berg" not in h
+    assert 'id="nyside" checked' in k.get("/resultater/vis?klasse=4&nyside=1").get_data(as_text=True)
+    assert 'id="nyside" checked' not in k.get("/resultater/vis?klasse=4").get_data(as_text=True)
+    velg(k, 213)
+    h = k.get("/resultater/vis?klasse=12&klasse=11").get_data(as_text=True)
+    assert "lagresultat vises ikke" in h and "Annen Løper" in h
+
+
+def test_modusbryter_og_knapp_i_listen(k):
+    velg(k, 214)
+    h = k.get("/deltakere").get_data(as_text=True)
+    assert "Rediger</a>" in h and "/deltaker/17159" in h and "Stemplinger</a>" in h
+    h = k.get("/deltakere?modus=stemplinger").get_data(as_text=True)
+    assert "/stemplinger/17159" in h and "/deltaker/17159" not in h
+    h = k.get("/deltakere?q=Hugo", headers={"HX-Request": "true"}).get_data(as_text=True)   # modus huskes i søk
+    assert "/stemplinger/" in h
+    h = k.get("/deltakere?modus=rediger").get_data(as_text=True)
+    assert "/deltaker/17159" in h and "/stemplinger/17159" not in h
+
+def test_stemplinger_eksempel_fra_pdf(k):
+    velg(k, 214)
+    h = k.get("/stemplinger/17159").get_data(as_text=True)
+    for t in ("7:04", "8:58", "9:12", "10:15", "16:12", "17:14", "22:03"):
+        assert t in h
+    assert "Mangler 4. post" in h and "Mangler 6. post" in h and h.count("Post som ikke tilhører løypa") == 2
+    assert "MÅL" in h and "40:58" in h and "161" in h                    # målposten = siste kode i løypa
+    assert "Brikken ble lest av" not in h and "41:40" not in h and "Mangler MÅL" not in h
+    assert "250</td>" not in h                                             # avlesingen er ikke en rad
+    assert "Mangler 2 poster" in h and "2 stemplinger utenfor løypa" in h
+    assert "Tidene er brikketid (tid fra nulling)." in h                # B: ingen justering
+
+def test_stemplinger_justert_for_starttid_og_loype_via_classcource(k):
+    velg(k, 214)
+    h = k.get("/stemplinger/17160").get_data(as_text=True)               # case 2: klasse -> løype
+    assert "Løype <strong>Løype 1</strong>" in h
+    assert "5:10" in h and "5:30" in h and "7:20" in h and "9:40" in h    # 430,450,560,700 minus 120
+    assert "MÅL" in h and "Brikken ble lest av" not in h and "251</td>" not in h
+    assert "Tider fra starttid." in h and "justert med" not in h and "Ingen poster mangler" in h and "1 stempling utenfor løypa" in h
+
+def test_stemplinger_loype_paa_loper_og_manglende_nulltid(k):
+    velg(k, 213)
+    h = k.get("/stemplinger/18000").get_data(as_text=True)                # case 3: courceid på løperen
+    assert "Mangler 2. post" in h and "ikke justert" in h
+    assert k.get("/stemplinger/999999").status_code == 404
+
+def test_stemplinger_uten_data(k):
+    velg(k, 214)
+    h = k.get("/stemplinger/17166").get_data(as_text=True)               # ingen stemplinger og ingen løype
+    assert "Ingen stemplinger registrert" in h and "Ingen poster er definert" in h
+
+
+def test_stemplinger_viser_tider_ogsaa_med_desimaler(k):
+    velg(k, 214)
+    with appmod.app.app_context():
+        c = db.conn(); c.cursor().execute("UPDATE names SET codesandtimes='122 424.9, 121 538, 120 615, sjekk 99' WHERE id=17159"); c.commit()
+    h = k.get("/stemplinger/17159").get_data(as_text=True)
+    assert "7:04" in h and "8:58" in h and "10:15" in h        # desimaler kuttes
+
+
+def test_stemplinger_marker_raden_ved_retur_og_har_ingen_rediger_knapp(k):
+    velg(k, 214)
+    h = k.get("/stemplinger/17159").get_data(as_text=True)
+    assert "Rediger deltaker" not in h and "</p>.</p>" not in h and "\n.</p>" not in h
+    liste = k.get("/deltakere").get_data(as_text=True)
+    assert 'id="r17159" class="table-success"' in liste
+
+
+def _sett_inn_navn(navn):
+    with appmod.app.app_context():
+        c = db.conn()
+        cur = c.cursor()
+        # som i den ekte basen: utf8mb3 med general_ci, der å = a
+        cur.execute("ALTER TABLE names CONVERT TO CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci")
+        cur.execute("DELETE FROM names WHERE raceid = 214")
+        for i, n in enumerate(navn):
+            cur.execute("INSERT INTO names (id, name, club, classid, ecardno, status, raceid) "
+                        "VALUES (%s, %s, 'Klubb', 1, %s, 'I', 214)", (90000 + i, n, 100000 + i))
+        c.commit()
+
+
+def test_norsk_sortering_og_soek(k):
+    velg(k, 214)
+    _sett_inn_navn(["Åse Berg", "Anna Berg", "Ærlig Hansen", "Zoe Nes", "Øystein Dal", "Ola Nes", "aud Berg"])
+    h = k.get("/deltakere?sort=navn").get_data(as_text=True)
+    ps = [h.index(n) for n in ["Anna Berg", "aud Berg", "Ola Nes", "Zoe Nes", "Ærlig Hansen", "Øystein Dal", "Åse Berg"]]
+    assert ps == sorted(ps), "A–Z først, så Æ, Ø, Å"
+    h = k.get("/deltakere?q=%C3%A5").get_data(as_text=True)               # å
+    assert "Åse Berg" in h and "Anna Berg" not in h and "aud Berg" not in h
+    h = k.get("/deltakere?q=a").get_data(as_text=True)
+    assert "Anna Berg" in h and "aud Berg" in h and "Åse Berg" not in h
+
+
+def test_listen_viser_alle_over_500(k):
+    velg(k, 214)
+    _sett_inn_navn([f"Løper {i:04d}" for i in range(750)])
+    h = k.get("/deltakere").get_data(as_text=True)
+    assert h.count('id="r9') == 750
+
+
+def test_sokefeltet_har_eget_kryss(k):
+    velg(k, 214)
+    h = k.get("/deltakere").get_data(as_text=True)
+    assert 'id="sokekryss"' in h and 'id="sokefelt"' in h
+
+
+def test_avbryt_fra_redigering_markerer_raden(k):
+    velg(k, 214)
+    k.get("/deltaker/17159")                                  # åpner skjemaet, så Avbryt = tilbake til listen
+    liste = k.get("/deltakere").get_data(as_text=True)
+    assert 'id="r17159" class="table-success"' in liste
+    assert 'class="table-success"' not in k.get("/deltakere").get_data(as_text=True)    # bare én gang

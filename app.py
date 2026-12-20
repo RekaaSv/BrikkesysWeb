@@ -12,6 +12,7 @@ from itsdangerous import BadSignature, URLSafeSerializer
 
 import db
 import regler
+import stemplinger as stp
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("BRIKKESYS_SECRET") or secrets.token_hex(32)
@@ -27,12 +28,28 @@ STATUS = {"A": "OK", "C": "Omstart", "D": "DSQ", "E": "Brutt", "I": "Påmeldt", 
 APNE_STATUS = [(k, STATUS[k]) for k in "IWHENXSP"]
 SORT = {"navn": "n.name", "klasse": "c.name", "klubb": "n.club", "brikke": "n.ecardno",
         "startnr": "n.startnr", "start": "n.starttime", "status": "n.status"}
+TEKSTKOLONNER = {"navn", "klasse", "klubb"}
 AKTIV = ("I", "W", "H")
+
+NB_COLLATION = "utf8mb4_nb_0900_ai_ci"      # norsk: æ, ø, å er egne bokstaver sist i alfabetet, store/små like
+_nb_ok = None
+
+
+def nb(kolonne):
+    """Pakker en tekstkolonne slik at sortering og søk følger norske regler (å er ikke a).
+
+    Basen bruker ofte utf8mb3_general_ci, der å = a. Finnes ikke den norske sammenligningen (f.eks. MariaDB),
+    brukes kolonnen uendret.
+    """
+    global _nb_ok
+    if _nb_ok is None:
+        _nb_ok = db.hent_en("SHOW COLLATION WHERE Collation = %s", (NB_COLLATION,)) is not None
+    return f"CONVERT({kolonne} USING utf8mb4) COLLATE {NB_COLLATION}" if _nb_ok else kolonne
 
 
 @app.context_processor
 def felles():
-    return dict(STATUS=STATUS, valgt_lop=valgt_lop(),
+    return dict(STATUS=STATUS, valgt_lop=valgt_lop(), modus=session.get("modus", "rediger"),
                 loop_index=lambda lst, k: [x[0] for x in lst].index(k) + 1)
 
 
@@ -108,16 +125,17 @@ def _liste(q, sortering):
     if q:
         if q.isdigit():
             # brikkenr: delsøk på siffer (f.eks. de siste sifrene)
-            sql += " AND (CAST(n.ecardno AS CHAR) LIKE %s OR n.name LIKE %s)"
+            sql += f" AND (CAST(n.ecardno AS CHAR) LIKE %s OR {nb('n.name')} LIKE %s)"
             p += [f"%{q}%", f"%{q}%"]
         else:
             esc = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-            sql += " AND n.name LIKE %s"
+            sql += f" AND {nb('n.name')} LIKE %s"
             p.append(f"%{esc}%")
-    order = ", ".join(f"{SORT[k]} {'DESC' if r == 'ned' else 'ASC'}" for k, r in sortering)
+    order = ", ".join(f"{nb(SORT[k]) if k in TEKSTKOLONNER else SORT[k]} {'DESC' if r == 'ned' else 'ASC'}"
+                      for k, r in sortering)
     if "navn" not in dict(sortering):
-        order += ", n.name ASC"
-    sql += f" ORDER BY {order} LIMIT 500"
+        order += f", {nb('n.name')} ASC"
+    sql += f" ORDER BY {order}"
     rader = db.hent(sql, p)
     niv = _prisnivaer(lop_["id"])
     for r in rader:
@@ -140,6 +158,8 @@ def _tellere(raceid):
 
 @app.route("/deltakere")
 def deltakere():
+    if request.args.get("modus") in ("rediger", "stemplinger"):
+        session["modus"] = request.args["modus"]
     if "q" in request.args or "sort" in request.args:
         q, sort_arg = request.args.get("q", ""), request.args.get("sort", "navn")
         session["liste"] = {"q": q, "sort": sort_arg}
@@ -209,7 +229,7 @@ def forslag():
     if not felt or len(q.strip()) < 2:
         return {"forslag": ""}
     esc = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    r = db.hent_en(f"SELECT `{felt}` AS v, COUNT(*) AS n FROM names WHERE `{felt}` LIKE %s "
+    r = db.hent_en(f"SELECT `{felt}` AS v, COUNT(*) AS n FROM names WHERE {nb(f'`{felt}`')} LIKE %s "
                    f"AND `{felt}` <> '' GROUP BY `{felt}` ORDER BY n DESC, `{felt}` LIMIT 1", (esc + "%",))
     return {"forslag": r["v"] if r else ""}
 
@@ -220,6 +240,7 @@ def deltaker(name_id):
     if not rad:
         abort(404)
     if request.method == "GET":
+        session["sist_id"] = name_id                    # raden markeres også ved Avbryt tilbake til listen
         return _skjema(rad)
 
     # --- POST ---
@@ -303,6 +324,129 @@ def deltaker(name_id):
     flash("Lagret.")
     session["sist_id"] = name_id
     return redirect(url_for("deltakere"))
+
+
+# ---------------------------------------------------------------- resultater
+@app.template_filter("tid")
+def _tid(v):
+    """TIME (timedelta) -> m:ss eller t:mm:ss."""
+    if v is None:
+        return ""
+    s = int(v.total_seconds())
+    t, rest = divmod(s, 3600)
+    m, sek = divmod(rest, 60)
+    return f"{t}:{m:02d}:{sek:02d}" if t else f"{m}:{sek:02d}"
+
+
+@app.template_filter("diff")
+def _diff(v):
+    if v is None:
+        return ""
+    return "+" + _tid(v)
+
+
+def _klasseoversikt(raceid):
+    r = db.hent(
+        "SELECT c.id, c.name, c.sortorder, "
+        "COALESCE(SUM(n.status NOT IN ('N','X','V')), 0) AS loper, "
+        "COALESCE(SUM(n.status IN ('A','D','E','R','Q','P')), 0) AS i_mal, "
+        "COALESCE(SUM(n.status = 'H'), 0) AS underveis, "
+        "COALESCE(SUM(n.teamno IS NOT NULL), 0) AS lagrader "
+        "FROM classes c LEFT JOIN names n ON n.classid = c.id AND n.raceid = c.raceid "
+        "WHERE c.raceid = %s AND c.cource = 0 GROUP BY c.id, c.name, c.sortorder "
+        "ORDER BY c.sortorder, c.name", (raceid,))
+    for k in r:
+        k["loper"], k["i_mal"], k["lagrader"] = int(k["loper"]), int(k["i_mal"]), int(k["lagrader"])
+        k["underveis"] = int(k["underveis"])
+        k["ute"] = k["loper"] - k["i_mal"]
+        k["ferdig"] = k["loper"] > 0 and k["ute"] == 0
+    return r
+
+
+def _resultatrader(raceid, klasse_ids):
+    if not klasse_ids:
+        return {}
+    ph = ", ".join(["%s"] * len(klasse_ids))
+    rader = db.hent(
+        "SELECT n.id, n.classid, n.name, n.club, n.starttime, n.time, n.status, "
+        "CAST(IF(n.status = 'A', RANK() OVER (PARTITION BY n.classid ORDER BY n.status, n.time), NULL) AS UNSIGNED) AS plass, "
+        "TIMEDIFF(n.time, MIN(n.time) OVER (PARTITION BY n.classid ORDER BY n.status, n.time)) AS diff "
+        f"FROM names n WHERE n.raceid = %s AND n.classid IN ({ph}) AND n.status NOT IN ('N','X','V') "
+        "ORDER BY n.classid, n.status, n.time, n.starttime, n.name", [raceid] + list(klasse_ids))
+    per = {}
+    for r in rader:
+        per.setdefault(r["classid"], []).append(r)
+    return per
+
+
+@app.route("/resultater")
+def resultater():
+    """Klasseoversikt med avkryssing. Selve resultatene vises i ny fane (/resultater/vis)."""
+    lop_ = valgt_lop()
+    if not lop_:
+        abort(404)
+    oversikt = _klasseoversikt(lop_["id"])
+    sum_ = dict(loper=sum(k["loper"] for k in oversikt), i_mal=sum(k["i_mal"] for k in oversikt),
+                underveis=sum(k["underveis"] for k in oversikt), ute=sum(k["ute"] for k in oversikt))
+    return render_template("resultater.html", lop=lop_, oversikt=oversikt, sum=sum_)
+
+
+@app.route("/resultater/vis")
+def resultater_vis():
+    """Resultater for valgte klasser, uten menyer, egnet for utskrift."""
+    lop_ = valgt_lop()
+    if not lop_:
+        abort(404)
+    valgt = set(request.args.getlist("klasse", type=int))
+    topp = request.args.get("topp", type=int)
+    if topp is not None and topp < 1:
+        topp = None
+    nyside = request.args.get("nyside") == "1"
+    vis = [k for k in _klasseoversikt(lop_["id"]) if k["id"] in valgt and (k["loper"] > 0 or k["lagrader"] > 0)]
+    per = _resultatrader(lop_["id"], [k["id"] for k in vis if k["lagrader"] == 0])
+    blokker = []
+    for k in vis:
+        rader = per.get(k["id"], [])
+        if topp:
+            rader = [r for r in rader if r["plass"] is not None and r["plass"] <= topp]
+        blokker.append(dict(klasse=k, rader=rader, stafett=k["lagrader"] > 0))
+    return render_template("resultater_vis.html", lop=lop_, blokker=blokker, topp=topp, nyside=nyside)
+
+
+# ---------------------------------------------------------------- stemplinger (diskkontroll)
+STEMPLING_SQL = (
+    "SELECT n.id, n.name, n.club, n.status, n.ecardno, n.starttime, n.nulltime, n.time, n.codesandtimes, n.raceid, "
+    "n.classid, cl.name AS klasse, cl.starttime AS klassestart, "
+    "COALESCE(n.timecalculation, cl.timecalculation, r.timecalculation) AS timecalculation, "
+    "COALESCE(co.name, co2.name, cl.name) AS loypenavn, "
+    "COALESCE(NULLIF(co.codes, ''), NULLIF(co2.codes, ''), NULLIF(cl.codes, '')) AS loypekoder "
+    "FROM names n JOIN races r ON r.id = n.raceid "
+    "LEFT JOIN classes cl ON cl.id = n.classid "
+    "LEFT JOIN classcource cc ON cc.raceid = r.id AND cc.classid = cl.id AND cc.auto_cource_recognition = 0 "
+    "LEFT JOIN classes co2 ON co2.id = cc.courceid AND co2.cource = 1 "
+    "LEFT JOIN classes co ON co.id = n.courceid AND co.cource = 1 "
+    "WHERE n.id = %s")
+
+
+@app.route("/stemplinger/<int:name_id>")
+def stemplinger(name_id):
+    """Løypas poster og løperens stemplinger side om side."""
+    r = db.hent_en(STEMPLING_SQL, (name_id,))
+    if not r:
+        abort(404)
+    session["sist_id"] = name_id                       # raden markeres ved retur til listen
+    loype = stp.parse_loype(r["loypekoder"])
+    stempl, _avlesing = stp.skill_avlesing(stp.parse_stemplinger(r["codesandtimes"]), loype)
+    start = stp.sek_paa_dagen(r["starttime"] if r["starttime"] is not None else r["klassestart"])
+    just, merknad = stp.tidsjustering(r["timecalculation"], stp.sek_paa_dagen(r["nulltime"]), start)
+    rader = stp.flett(loype, stempl, just)
+    for x in rader:
+        x["tidtekst"] = stp.tidtekst(x["tid"]) if x["tid"] is not None else (x["raa"] or "")
+    antall_mangler = sum(1 for x in rader if x["type"] == "mangler")
+    antall_ekstra = sum(1 for x in rader if x["type"] == "ekstra")
+    return render_template("stemplinger.html", r=r, rader=rader, loype=loype, stempl=stempl, merknad=merknad,
+                           mangler=antall_mangler, ekstra=antall_ekstra,
+                           lopertid=stp.tidtekst(int(r["time"].total_seconds())) if r["time"] is not None else "")
 
 
 # ---------------------------------------------------------------- brikkehistorikk

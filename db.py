@@ -12,7 +12,7 @@ CFG = Path(os.environ.get("BRIKKESYS_CFG", Path(__file__).resolve().parent / "br
 
 def les_cfg():
     cp = configparser.ConfigParser()
-    if not cp.read(CFG, encoding="utf-8"):
+    if not cp.read(CFG, encoding="utf-8-sig"):
         raise RuntimeError(f"Fant ikke konfigurasjonsfil: {CFG} (sett BRIKKESYS_CFG)")
     m = cp["mysql"]
     return dict(host=m.get("host", "localhost"), port=m.getint("port", 3306),

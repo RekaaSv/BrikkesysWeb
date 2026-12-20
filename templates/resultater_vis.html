@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block tittel %}Resultater &ndash; {{ lop.name }}{% endblock %}
+{% block innhold %}
+<style>
+@page { size: A4 portrait; margin: 15mm; }
+thead th { position: static; box-shadow: none; }
+.stafett-note { color: #6c757d; }
+table.res { table-layout: fixed; width: 100%; }
+table.res th:nth-child(1) { width: 4rem; }
+table.res th:nth-child(4) { width: 8rem; }
+table.res th:nth-child(5) { width: 5rem; }
+td.ikke-ok { color: #6c757d; }
+@media print {
+  nav, .no-print { display: none !important; }
+  body { background: #fff !important; }
+  .klasseblokk { break-inside: avoid; }
+  body.nyside .klasseblokk + .klasseblokk { break-before: page; }
+  table { font-size: 11pt; }
+}
+</style>
+<div class="verktoylinje no-print">
+ <div class="d-flex align-items-center gap-3">
+  <button type="button" class="btn btn-dark btn-sm" onclick="window.print()">Skriv ut</button>
+  <div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="nyside" {{ 'checked' if nyside }}><label class="form-check-label" for="nyside">Ny side per klasse</label></div>
+  <button type="button" class="btn btn-outline-secondary btn-sm ms-auto" onclick="window.close()">Lukk</button>
+ </div>
+</div>
+<h4 class="my-3">{{ lop.name }} <small class="text-muted">{{ lop.racedate }}</small></h4>
+{% for b in blokker %}
+<div class="klasseblokk mb-4">
+ <h5>{{ b.klasse.name }} <small class="text-muted">({{ b.klasse.i_mal }} av {{ b.klasse.loper }} i mål)</small></h5>
+ {% if b.stafett %}<p class="stafett-note">Stafett/lagklasse: lagresultat vises ikke her ennå.</p>
+ {% else %}
+ <table class="table table-sm table-striped bg-white mb-0 res">
+  <thead><tr><th>Plass</th><th>Navn</th><th>Klubb</th><th class="text-end">Tid</th><th class="text-end">Diff</th></tr></thead>
+  <tbody>
+  {% for r in b.rader %}<tr>
+   <td>{{ r.plass or '' }}</td><td>{{ r.name }}</td><td>{{ r.club or '' }}</td>
+   {% if r.status == 'A' %}<td class="text-end">{{ r.time|tid }}</td><td class="text-end">{{ r.diff|diff if r.plass != 1 else '' }}</td>
+   {% else %}<td class="text-end ikke-ok">{{ STATUS.get(r.status, r.status) }}</td><td></td>{% endif %}</tr>
+  {% else %}<tr><td colspan="5" class="text-muted">Ingen resultater.</td></tr>{% endfor %}
+  </tbody></table>
+ {% endif %}
+</div>
+{% else %}<p class="text-muted">Ingen klasser valgt.</p>{% endfor %}
+<script>
+(function () {
+  var boks = document.getElementById('nyside');
+  function sett() { document.body.classList.toggle('nyside', boks.checked); }
+  boks.addEventListener('change', sett); sett();
+})();
+</script>
+{% endblock %}

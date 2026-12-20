@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block innhold %}
+<style>
+table.stempl { width: auto; min-width: 22rem; }
+table.stempl th, table.stempl td { padding: .25rem .9rem; }
+tr.mangler td { background: #fde2e2; }
+tr.ekstra td { background: #fff3cd; }
+td.forklaring { font-size: .85rem; }
+</style>
+<div class="d-flex align-items-center gap-2 mb-3">
+ <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('deltakere') }}">&laquo; Tilbake til listen</a>
+</div>
+<h4>{{ r.name }} <small class="text-muted">{{ r.club or '' }}</small></h4>
+<p class="mb-2">
+ Klasse <strong>{{ r.klasse or '–' }}</strong>
+ {% if r.loypenavn and r.loypenavn != r.klasse %} &middot; Løype <strong>{{ r.loypenavn }}</strong>{% endif %}
+ &middot; Status <strong>{{ STATUS.get(r.status, r.status) }}</strong>
+ {% if r.ecardno %}&middot; Brikke <strong>{{ r.ecardno }}</strong>{% endif %}
+ {% if lopertid %}&middot; Løpertid <strong>{{ lopertid }}</strong>{% endif %}
+</p>
+{% if merknad %}<div class="alert alert-warning py-2">{{ merknad }}</div>{% endif %}
+{% if not loype %}<div class="alert alert-secondary py-2">Ingen poster er definert for denne løypa/klassen.</div>{% endif %}
+{% if not stempl %}<div class="alert alert-secondary py-2">Ingen stemplinger registrert for denne løperen (brikken er ikke lest).</div>{% endif %}
+{% if rader %}
+<p class="mb-2">
+ {% if mangler %}<span class="badge text-bg-danger">Mangler {{ mangler }} {{ 'post' if mangler == 1 else 'poster' }}</span>{% else %}<span class="badge text-bg-success">Ingen poster mangler</span>{% endif %}
+ {% if ekstra %}<span class="badge text-bg-warning">{{ ekstra }} {{ 'stempling' if ekstra == 1 else 'stemplinger' }} utenfor løypa</span>{% endif %}
+</p>
+<table class="table table-sm bg-white stempl">
+ <thead><tr><th class="text-end">Post</th><th class="text-end">Kode</th><th class="text-end">Tid</th><th>Forklaring</th></tr></thead>
+ <tbody>
+ {% for x in rader %}<tr class="{{ x.type if x.type != 'ok' else '' }}">
+  <td class="text-end">{{ 'MÅL' if x.maal else (x.post or '') }}</td><td class="text-end">{{ x.kode }}</td><td class="text-end">{{ x.tidtekst }}</td>
+  <td class="forklaring">{% if x.type == 'mangler' %}{{ 'Mangler MÅL' if x.maal else 'Mangler ' ~ x.post ~ '. post' }}{% elif x.type == 'ekstra' %}Post som ikke tilhører løypa{% endif %}</td></tr>
+ {% endfor %}
+ </tbody>
+</table>
+{% if not merknad %}<p class="text-muted small">{{ 'Tidene er brikketid (tid fra nulling).' if r.timecalculation == 'B' else 'Tider fra starttid.' }}</p>{% endif %}
+{% endif %}
+{% endblock %}

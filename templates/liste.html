@@ -1,16 +1,30 @@
 {% extends "base.html" %}
 {% block innhold %}
 {% if not lop %}<p>Ingen løp i databasen.</p>{% else %}
+<style>
+.sokeboks { position: relative; }
+.sokeboks input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }   /* eget kryss i alle nettlesere */
+.sokeboks input[type=search] { padding-right: 2rem; }
+.sokekryss { position: absolute; right: calc(var(--bs-gutter-x, 1rem) / 2 + .35rem); top: 50%; transform: translateY(-50%);
+             border: 0; background: none; font-size: 1.4rem; line-height: 1; color: #6c757d; padding: 0 .3rem; cursor: pointer; }
+.sokekryss:hover { color: #212529; }
+</style>
 <div class="verktoylinje"><div class="row g-2 align-items-center">
- <div class="col-md-5">
-  <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Søk på navn eller brikkenr (også deler av nummeret)" autofocus autocomplete="off"
+ <div class="col-md-4 sokeboks">
+  <input class="form-control" type="search" name="q" id="sokefelt" value="{{ q }}" placeholder="Søk på navn eller brikkenr" autofocus autocomplete="off"
    title="Sortering: klikk på kolonneoverskrift. Ctrl+klikk legger til flere kolonner."
    hx-get="{{ url_for('deltakere') }}" hx-trigger="input changed delay:250ms, search" hx-target="#rader" hx-include="#sort" hx-push-url="false">
+  <button type="button" id="sokekryss" class="sokekryss" title="Blank søkefeltet" aria-label="Blank søkefeltet" hidden>&times;</button>
   <input type="hidden" id="sort" name="sort" value="{{ sort }}">
  </div>
- <div class="col-md-7 d-flex align-items-center justify-content-end gap-3 flex-wrap" id="verktoy-hoyre">
-  {% if tellere %}<span class="text-nowrap" title="Løpere: alle unntatt DNS, arrangør og avmeldt. Ute: løpere som ikke er i mål.">
-   Løpere <strong>{{ tellere.loper }}</strong> &middot; Startet <strong>{{ tellere.startet }}</strong> &middot; I mål <strong>{{ tellere.i_mal }}</strong> &middot; Ute <strong>{{ tellere.ute }}</strong></span>{% endif %}
+ <div class="col-md-8 d-flex align-items-center justify-content-end gap-3 flex-wrap" id="verktoy-hoyre">
+  {% if tellere %}<span class="text-nowrap" title="Forventet: alle løpere unntatt DNS, arrangør og avmeldt. Mangler: forventede som ikke er i mål (inkl. underveis).">
+   Forventet <strong>{{ tellere.loper }}</strong> &middot; I mål <strong>{{ tellere.i_mal }}</strong> &middot; Underveis <strong>{{ tellere.startet }}</strong> &middot; Mangler <strong>{{ tellere.ute }}</strong></span>{% endif %}
+  <div class="btn-group btn-group-sm" role="group" title="Hva knappen på hver rad gjør">
+   <a class="btn {{ 'btn-primary' if modus != 'stemplinger' else 'btn-outline-primary' }}" href="{{ url_for('deltakere', modus='rediger') }}">Rediger</a>
+   <a class="btn {{ 'btn-dark' if modus == 'stemplinger' else 'btn-outline-dark' }}" href="{{ url_for('deltakere', modus='stemplinger') }}">Stemplinger</a>
+  </div>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('resultater') }}">Resultater</a>
   <a class="btn btn-primary btn-sm" href="{{ url_for('ny_paamelding') }}">Ny påmelding</a>
 </div>
 </div></div>
@@ -48,6 +62,20 @@ document.querySelectorAll('.sortlenke').forEach(function (a) {
     location.href = '{{ url_for("deltakere") }}?q=' + encodeURIComponent(q) + '&sort=' + encodeURIComponent(toks.join(','));
   });
 });
+</script>
+<script>
+(function () {
+  var felt = document.getElementById('sokefelt'), kryss = document.getElementById('sokekryss');
+  if (!felt || !kryss) return;
+  function vis() { kryss.hidden = felt.value === ''; }
+  felt.addEventListener('input', vis);
+  kryss.addEventListener('click', function () {
+    felt.value = ''; vis();
+    felt.dispatchEvent(new Event('input', {bubbles: true}));       // utløser søket på nytt (htmx)
+    felt.focus();
+  });
+  vis();
+})();
 </script>
 {% endif %}
 {% endblock %}
