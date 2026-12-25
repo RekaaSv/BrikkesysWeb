@@ -18,6 +18,7 @@ REPO = "RekaaSv/BrikkesysWeb"
 MAPPE = Path(__file__).resolve().parent
 BEHOLD_MAPPER = {".venv", "__pycache__", ".pytest_cache", ".idea"}
 BEHOLD_FILER = {".secret", ".env"}
+FJERN = ["README.txt"]                       # filer som er fjernet fra programmet og skal slettes hos brukerne
 BEHOLD_ENDELSER = (".cfg", ".log")           # ikke *.cfg.example: den følger med oppdateringen
 
 
@@ -70,6 +71,8 @@ def installer(zip_bytes):
             if rel.suffix == ".sh":
                 mal.chmod(mal.stat().st_mode | 0o111)
             n += 1
+    for navn in FJERN:
+        (MAPPE / navn).unlink(missing_ok=True)
     return n
 
 

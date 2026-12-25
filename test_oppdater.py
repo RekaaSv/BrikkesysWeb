@@ -87,3 +87,9 @@ def test_main_uten_utgivelse_bruker_main_og_oppdaterer_alltid(mappe, monkeypatch
     monkeypatch.setattr(oppdater, "hent", lambda *a, **k: lag_zip({"app.py": "nyeste"}))
     oppdater.main()
     assert (mappe / "app.py").read_text() == "nyeste"
+
+
+def test_fjerner_utdaterte_filer(mappe):
+    (mappe / "README.txt").write_text("gammel")
+    oppdater.installer(lag_zip({"README.md": "ny"}))
+    assert not (mappe / "README.txt").exists() and (mappe / "README.md").exists()
